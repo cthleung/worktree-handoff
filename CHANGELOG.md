@@ -5,6 +5,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 ## [Unreleased]
 
 ### Fixed
+- A new chat could log `pull.skipped` ("Cannot fast-forward to multiple branches") and then `git.failed` ("could not revert the tree to HEAD") when another SessionStart hook, such as a chat-log sync, ran git at the same time. The bundle fetch no longer writes `FETCH_HEAD`, so a `git pull` running alongside it never reads the bundle refs as branches to merge. Lifting this computer's own work off before a pull also leaves excluded files alone, since the other hook may have just committed one of them.
 - Installed copies stopped updating: Claude Code's plugin loader rejects the manifest's `displayName` key (`claude plugin validate` only warned about it), so auto-update kept every computer on the first version. The key is gone.
 
 ### Added

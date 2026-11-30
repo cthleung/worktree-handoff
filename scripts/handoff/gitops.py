@@ -350,7 +350,9 @@ class Git:
             if paths:
                 self.run("reset", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul",
                          input="\0".join(paths) + "\0")
-        ok, msg = self.apply(self.patch(cur_tree, self.head_tree()))
+        # excluded paths were never in the bundle, so leave them as they are: a hook can commit
+        # one (a chat log) between reading the tree and getting here, and the patch won't apply
+        ok, msg = self.apply(self.patch(cur_tree, self.head_tree(), exclude=self.config["exclude"]))
         if not ok:
             raise GitError(f"could not revert the tree to HEAD: {msg}")
         return name

@@ -507,6 +507,39 @@ class TwoComputers(unittest.TestCase):
         self.assertEqual(self.read("mac", "src/one.txt"), "one mac\n")
         self.assertEqual(self.status("mac"), "")
 
+    def test_bundle_fetch_leaves_fetch_head_alone(self):
+        # another hook's `git pull` reads FETCH_HEAD; bundle refs there make it fail with
+        # "Cannot fast-forward to multiple branches"
+        self.write("mac", "src/one.txt", "one mac\n")
+        self.handoff("mac", "end")
+        self.git("pc", "fetch", "-q")
+        self.handoff("pc", "status")
+        with open(os.path.join(self.dirs["pc"], ".git", "FETCH_HEAD"), encoding="utf-8") as f:
+            self.assertNotIn(PREFIX, f.read())
+        self.git("pc", "merge", "--ff-only", "-q", "FETCH_HEAD")
+
+    def test_revert_leaves_an_excluded_file_a_hook_just_committed(self):
+        # a chat-sync hook commits an excluded file between reading the tree and lifting the
+        # bundle off; the lift-off must not try to roll that file back
+        self.seed_config({"exclude": ["chats"]}, [("chats/log.md", "chat v1\n")])
+        mac = self.dirs["mac"]
+        self.write("mac", "src/one.txt", "one mac\n")
+        self.write("mac", "chats/log.md", "chat v2\n")
+        sys.path.insert(0, str(ROOT / "scripts"))
+        from handoff.gitops import Git
+        old = os.getcwd()
+        try:
+            os.chdir(mac)
+            g = Git(Path(mac))
+            cur, _ = g.worktree_tree()
+            self.git("mac", "add", "chats/log.md")
+            self.git("mac", "commit", "-qm", "chat sync")
+            g.revert_to_head(cur)
+        finally:
+            os.chdir(old)
+        self.assertEqual(self.read("mac", "src/one.txt"), "one v1\n")
+        self.assertEqual(self.read("mac", "chats/log.md"), "chat v2\n")
+
     def test_three_way_when_the_branch_moved(self):
         self.write("mac", "src/one.txt", "one mac\n")
         self.handoff("mac", "end")

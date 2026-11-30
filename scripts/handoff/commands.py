@@ -118,7 +118,10 @@ def _pull(g: Git, log) -> bool:
 
 
 def _fetch(g: Git, log, remember: bool = True) -> dict | None:
-    ok, msg = g.try_run("fetch", "-q", "--prune", g.remote,
+    # --no-write-fetch-head: another hook's `git pull` reads FETCH_HEAD between its own fetch and
+    # its merge, and our bundle refs landing there make it fail with "Cannot fast-forward to
+    # multiple branches"
+    ok, msg = g.try_run("fetch", "-q", "--prune", "--no-write-fetch-head", g.remote,
                         f"+{REF_PREFIX}*:{REF_PREFIX}*", timeout=NET_TIMEOUT)
     if not ok:
         log.warning("bundle.fetch_failed", error=msg.splitlines()[-1] if msg else "",
